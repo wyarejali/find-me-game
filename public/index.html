@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Can you find me?</title>
+
+  <!-- WhatsApp / social link preview (Open Graph) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="🎯 Can you find me?" />
+  <meta property="og:description" content="Tap to start the challenge" />
+  <meta property="og:image" content="https://find-me-game.pages.dev/og.png" />
+  <meta property="og:url" content="https://find-me-game.pages.dev/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="🎯 Can you find me?" />
+  <meta name="twitter:description" content="Tap to start the challenge" />
+  <meta name="twitter:image" content="https://find-me-game.pages.dev/og.png" />
+
+  <style>
+    :root {
+      --bg1: #4f46e5;
+      --bg2: #7c3aed;
+      --card: #ffffff;
+      --ink: #1e1b4b;
+      --muted: #6b7280;
+      --accent: #4f46e5;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(160deg, var(--bg1), var(--bg2));
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      min-height: 100vh;
+    }
+    .card {
+      background: var(--card);
+      width: 100%;
+      max-width: 380px;
+      border-radius: 22px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,.25);
+    }
+    .pin { font-size: 56px; line-height: 1; margin-bottom: 8px; }
+    h1 { font-size: 24px; margin: 6px 0 10px; }
+    p.msg { font-size: 16px; color: var(--muted); margin: 0 0 24px; line-height: 1.5; }
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+      transition: transform .05s ease, opacity .2s ease;
+    }
+    button:active { transform: scale(.98); }
+    button:disabled { opacity: .6; cursor: default; }
+    .note { font-size: 12px; color: var(--muted); margin-top: 16px; line-height: 1.4; }
+    .status { margin-top: 18px; font-size: 15px; font-weight: 600; min-height: 22px; }
+    .ok { color: #16a34a; }
+    .warn { color: #d97706; }
+    .spinner {
+      display: none;
+      width: 18px; height: 18px;
+      border: 3px solid rgba(255,255,255,.5);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      vertical-align: -3px; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="pin">🎯</div>
+    <h1>Can you find me?</h1>
+    <p class="msg">Ready to play? Tap OK to drop your pin on the map.</p>
+
+    <button id="go"><span class="spinner" id="spin"></span><span id="btntext">OK, let's go</span></button>
+
+    <div class="status" id="status"></div>
+    <div class="note">Tapping OK shares your current location for this game. Your phone will ask you to allow it.</div>
+  </div>
+
+  <script>
+    // Log the page open right away (captures approximate location from network, server-side).
+    fetch('/api/log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'open' }),
+      keepalive: true
+    }).catch(function(){});
+
+    var btn = document.getElementById('go');
+    var btntext = document.getElementById('btntext');
+    var spin = document.getElementById('spin');
+    var status = document.getElementById('status');
+
+    function setStatus(text, cls) {
+      status.textContent = text;
+      status.className = 'status' + (cls ? ' ' + cls : '');
+    }
+
+    btn.addEventListener('click', function () {
+      if (!('geolocation' in navigator)) {
+        setStatus("This phone can't share precise location.", 'warn');
+        return;
+      }
+      btn.disabled = true;
+      spin.style.display = 'inline-block';
+      btntext.textContent = 'Finding you...';
+
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          fetch('/api/log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              source: 'gps',
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: pos.coords.accuracy
+            }),
+            keepalive: true
+          }).then(function () {
+            spin.style.display = 'none';
+            btntext.textContent = "You're in!";
+            setStatus("Pin dropped. Good luck hiding 🙈", 'ok');
+          }).catch(function () {
+            spin.style.display = 'none';
+            btn.disabled = false;
+            btntext.textContent = 'Try again';
+            setStatus('Network hiccup, tap to retry.', 'warn');
+          });
+        },
+        function (err) {
+          spin.style.display = 'none';
+          btn.disabled = false;
+          btntext.textContent = 'OK, let\'s go';
+          if (err.code === 1) {
+            setStatus('You said no to location. Tap OK and allow to play.', 'warn');
+          } else {
+            setStatus("Couldn't get a fix. Move to open sky and retry.", 'warn');
+          }
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    });
+  </script>
+</body>
+</html>
