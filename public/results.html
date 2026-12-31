@@ -14,7 +14,15 @@
     }
     .wrap { max-width: 560px; margin: 0 auto; }
     h1 { font-size: 20px; margin: 0 0 4px; }
-    .sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+    .controls { display: flex; gap: 10px; margin-bottom: 16px; }
+    .controls button {
+      flex: 1; border: 1px solid var(--line); background: #fff; color: var(--ink);
+      font-size: 14px; font-weight: 700; padding: 11px; border-radius: 10px; cursor: pointer;
+    }
+    .controls button:active { transform: scale(.98); }
+    #resetBtn { color: #b91c1c; border-color: #fecaca; background: #fff5f5; }
+    .state { font-size: 12px; color: var(--muted); margin-bottom: 12px; min-height: 16px; }
     .hit {
       background: #fff; border: 1px solid var(--line); border-radius: 14px;
       padding: 14px 16px; margin-bottom: 12px;
@@ -37,13 +45,26 @@
 <body>
   <div class="wrap">
     <h1>📍 Location hits</h1>
-    <p class="sub">Newest first. Refreshes every 10s. GPS = exact, Open = rough network location.</p>
+    <p class="sub">Newest first. GPS = exact, Approx (IP) = rough network location.</p>
+
+    <div class="controls">
+      <button id="pauseBtn">⏸ Pause updates</button>
+      <button id="resetBtn">🗑 Reset</button>
+    </div>
+    <div class="state" id="state"></div>
+
     <div id="list"><p class="empty">Loading…</p></div>
   </div>
 
   <script>
     var TOKEN = "9fd16d32111361d6e97795e733f85148";
     var list = document.getElementById('list');
+    var stateEl = document.getElementById('state');
+    var pauseBtn = document.getElementById('pauseBtn');
+    var resetBtn = document.getElementById('resetBtn');
+
+    var timer = null;
+    var paused = false;
 
     function fmtTime(ts) {
       try {
@@ -82,19 +103,63 @@
     }
 
     function load() {
-      fetch('/api/hits?t=' + encodeURIComponent(TOKEN))
+      return fetch('/api/hits?t=' + encodeURIComponent(TOKEN))
         .then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
         })
-        .then(function (d) { render(d.hits); })
+        .then(function (d) {
+          render(d.hits);
+          if (!paused) stateEl.textContent = 'Live. Updated ' + fmtTime(Date.now());
+        })
         .catch(function (e) {
           list.innerHTML = '<p class="empty err">Could not load (' + e.message + ').</p>';
         });
     }
 
+    function startPolling() {
+      if (timer) return;
+      timer = setInterval(load, 10000);
+    }
+    function stopPolling() {
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+
+    pauseBtn.addEventListener('click', function () {
+      paused = !paused;
+      if (paused) {
+        stopPolling();
+        pauseBtn.textContent = '▶ Resume updates';
+        stateEl.textContent = 'Paused. The page will not refresh until you resume.';
+      } else {
+        pauseBtn.textContent = '⏸ Pause updates';
+        load();
+        startPolling();
+      }
+    });
+
+    resetBtn.addEventListener('click', function () {
+      if (!confirm('Clear ALL recorded hits? This cannot be undone.')) return;
+      resetBtn.disabled = true;
+      stateEl.textContent = 'Clearing…';
+      fetch('/api/clear?t=' + encodeURIComponent(TOKEN), { method: 'POST' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (d) {
+          resetBtn.disabled = false;
+          stateEl.textContent = 'Cleared ' + (d.deleted || 0) + ' hit(s).';
+          load();
+        })
+        .catch(function (e) {
+          resetBtn.disabled = false;
+          stateEl.textContent = 'Reset failed (' + e.message + ').';
+        });
+    });
+
     load();
-    setInterval(load, 10000);
+    startPolling();
   </script>
 </body>
 </html>
