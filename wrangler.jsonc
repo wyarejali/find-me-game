@@ -1,0 +1,12 @@
+{
+  "name": "find-me-game",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    { "binding": "KV", "id": "9b2ab817cf3a42bcb222b214db57e420" }
+  ]
+}

@@ -1,35 +1,35 @@
 # find-me-game
 
-A small consensual "catch me if you can" location game. You send a link; the
-other person taps OK, their phone asks them to allow location, and their pin
-shows up on your private results page.
+A small consensual "catch me if you can" location game, deployed as a Cloudflare
+Worker with static assets. You send a link; the other person taps OK, their phone
+asks them to allow location, and their pin shows up on your private results page.
 
-> Only send this to someone who knows they are sharing their location. It uses
-> the normal browser location permission prompt. It does not and cannot grab a
-> precise location without the person tapping "Allow".
+> Only send this to someone who knows they are sharing their location. It uses the
+> normal browser location permission prompt and cannot grab a precise location
+> without the person tapping "Allow".
 
-## Pages
+## Structure
 
-- `/` — the page you share. Shows a custom message + OK button. On tap it
-  requests location and sends it to the backend. On page open it also logs a
-  rough network (IP) location.
-- `/results.html?...` — your private page listing every hit as a Google Maps
-  link. The view token is baked into the page, so just open `/results.html`.
+- `public/` — static files (served via the ASSETS binding)
+  - `index.html` — the page you share (custom message + OK button). Logs a rough
+    network/IP location on open, and precise GPS when the person taps OK + allows.
+  - `results.html` — your private page listing hits as Google Maps links.
+  - `og.png` — WhatsApp/social link preview image.
+- `src/index.js` — the Worker. Routes `/api/*`, falls through to static assets.
+- `wrangler.jsonc` — config: assets dir, KV binding (`KV`), worker entry.
 
-## Backend (Cloudflare Pages Functions)
+## API
 
 - `POST /api/log` — stores one hit in KV (7-day expiry).
 - `GET  /api/hits?t=TOKEN` — returns stored hits, token-gated.
 
-## Deploy (Cloudflare Pages)
+## Deploy
 
-1. Connect this GitHub repo as a new Pages project.
-2. Build settings: **Framework preset: none**, **Build command: empty**,
-   **Build output directory: `public`**.
-3. After the first deploy, add a KV binding:
-   **Settings → Functions → KV namespace bindings** →
-   Variable name **`KV`** → select the namespace → Save → redeploy.
-4. Open `https://<project>.pages.dev/results.html` to watch hits.
+Connected to Cloudflare via Git. Every push to `main` triggers a build that runs
+`wrangler deploy`, which uploads `public/` as assets, deploys the Worker, and binds
+the KV namespace from `wrangler.jsonc`. No manual dashboard binding needed.
 
-The view token lives in `public/results.html` and `functions/api/hits.js`
-(they must match).
+- Share link: `https://find-me-game.wyarejali.workers.dev/`
+- Results page: `https://find-me-game.wyarejali.workers.dev/results.html`
+
+The view token lives in `src/index.js` and `public/results.html` and must match.
